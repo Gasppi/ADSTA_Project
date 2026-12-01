@@ -28,16 +28,24 @@ cd ADSTA_Project/lecture_02
 
 The project lives in `lecture_02/`. **Run every command below from this folder.** From the repository root, `uv run` finds no project and the Docker build finds no context.
 
-## Run the service locally
+## Run the backend outside Docker (optional)
+
+For the whole system, use Docker Compose (below). This section runs only the backend on your computer, for example to debug it in PyCharm.
+
+The backend needs a database. Start only the Postgres service from Compose, then the backend with `DATABASE_URL`:
 
 ```bash
 uv sync
-uv run uvicorn credit_backend.main:app --reload --port 8000
+docker compose up -d postgres
+DATABASE_URL=postgresql+psycopg://credit:credit@localhost:5432/credit \
+  uv run uvicorn credit_backend.main:app --reload --port 8000
 ```
 
-Open http://localhost:8000/docs. To send a request, open `POST /decisions`, click **Try it out** and then **Execute**. A response with code 200 means the service works. `GET /health` is a quick check that the server is up.
+`credit:credit` are the Compose defaults. If you have a `.env` with other values for `POSTGRES_USER`, `POSTGRES_PASSWORD` or `POSTGRES_DB`, use those in the URL.
 
-Stop the server with `Ctrl+C`.
+Open http://localhost:8000/docs. To send a request, open `POST /decisions`, click **Try it out** and then **Execute**. A response with code 200 means the service works. Without the extraction service and Ollama running, the decision comes back without wording, and `POST /extractions` answers 503. `GET /health` is a quick check that the server is up.
+
+Stop the server with `Ctrl+C`, and the database with `docker compose stop postgres`.
 
 ## Run the tests
 
@@ -120,6 +128,8 @@ The GitHub Actions workflow `checks` (`.github/workflows/checks.yml`) runs on ev
 | `Cannot connect to the Docker daemon` | Docker Desktop is not running. Start it. |
 | `port is already allocated` | Another program or container uses port 8000 on your computer. Change the left number, for example `-p 8081:8000`, and open http://localhost:8081/docs. |
 | The docs page loads, but a request shows `Failed to fetch` | The server or container has stopped. Start it again. |
+| `Field required` for `database_url` when the backend starts | `DATABASE_URL` is not set. See "Run the backend outside Docker". |
+| `password authentication failed for user "credit"` | Postgres sets the password only when its volume is created. If the volume was created with another `POSTGRES_PASSWORD`, use that one in `DATABASE_URL`, or delete the volume with `docker compose down -v` (this deletes the stored decisions). If another Postgres on your computer already uses port 5432, `localhost:5432` reaches that one: stop it, or publish the container on another port, for example `"5433:5432"` in `docker-compose.yaml`, and use `localhost:5433`. |
 
 ## Decision log
 
